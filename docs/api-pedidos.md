@@ -60,8 +60,237 @@ erDiagram
 - El total no se persiste como dato independiente: se calcula sumando cantidad por precio unitario histórico de cada Item y se redondea a dos decimales.
 - Los estados permitidos son `pendiente`, `confirmado`, `en preparación`, `enviado`, `entregado` y `cancelado`; solo se valida que el estado pertenezca al conjunto.
 
-## 2. Contrato de endpoints REST## 2. Contrato de endpoints REST
+## 2. Contrato de endpoints REST
 
-## 3. Estructura en Express
+| Operación | Método | Ruta | Respuesta exitosa |
+|---|---|---|---|
+| [Crear un pedido](#21-crear-un-pedido) | `POST` | `/pedidos` | `201 Created` |
+| [Listar pedidos](#22-listar-pedidos) | `GET` | `/pedidos` | `200 OK` |
+| [Consultar un pedido](#23-consultar-un-pedido) | `GET` | `/pedidos/:id` | `200 OK` |
+| [Cambiar el estado](#24-cambiar-el-estado-de-un-pedido) | `PATCH` | `/pedidos/:id/estado` | `200 OK` |
 
-## 4. Validaciones y manejo de errores
+**Convenciones comunes:** respuestas exitosas dentro de `datos`; errores con un único mensaje en `{ "error": "mensaje" }`. Los identificadores mal formados o inexistentes responden `404 Not Found`.
+
+**Estados permitidos:** `pendiente`, `confirmado`, `en preparación`, `enviado`, `entregado` y `cancelado`.
+
+### 2.1 Crear un pedido
+
+**Método y ruta:** `POST /pedidos`
+
+Crea un pedido para una cooperativa con estado inicial `pendiente`.
+
+- Valida los productos y la disponibilidad de stock; descuenta stock al crear el pedido.
+- Guarda el precio actual de cada producto como precio histórico del item.
+- Consolida las cantidades cuando un producto aparece varias veces.
+
+#### Entrada
+
+Sin parámetros de ruta. El cuerpo de la solicitud contiene:
+
+| Campo | Tipo | Obligatorio | Descripción |
+|---|---|---|---|
+| `cooperativaId` | string | Sí | Identificador de la cooperativa. |
+| `cliente` | string | Sí | Cliente del pedido. |
+| `items` | arreglo | Sí | Al menos un item. |
+| `items[].productoId` | string | Sí | Identificador del producto solicitado. |
+| `items[].cantidad` | entero | Sí | Cantidad positiva. |
+
+**Ejemplo de solicitud:**
+
+```json
+{
+  "cooperativaId": "1",
+  "cliente": "Ana Pérez",
+  "items": [
+    { "productoId": "12", "cantidad": 2 }
+  ]
+}
+```
+
+El cliente es obligatorio. Cada pedido requiere al menos un item y cada cantidad debe ser un entero positivo. El precio y el total no se reciben del cliente: el precio histórico se toma de Producto y el total se calcula a partir de los items, redondeado a dos decimales.
+
+#### Respuesta exitosa · `201 Created`
+
+```json
+{
+  "datos": {
+    "id": "1",
+    "cooperativaId": "1",
+    "cliente": "Ana Pérez",
+    "estado": "pendiente",
+    "creadoEn": "2026-12-08T12:00:00.000Z",
+    "items": [
+      {
+        "id": "1",
+        "productoId": "12",
+        "cantidad": 2,
+        "precioUnitarioHistorico": 3500
+      }
+    ],
+    "total": 7000
+  }
+}
+```
+
+#### Errores
+
+| Código HTTP | Motivo |
+|---|---|
+| `400 Bad Request` | Cuerpo o campos inválidos. |
+| `404 Not Found` | Cooperativa o producto no encontrado. |
+| `409 Conflict` | Stock insuficiente. |
+
+---
+
+### 2.2 Listar pedidos
+
+**Método y ruta:** `GET /pedidos`
+
+Devuelve todos los pedidos; el MVP no incluye filtros ni paginación.
+
+#### Entrada
+
+Sin parámetros ni cuerpo de solicitud.
+
+#### Respuesta exitosa · `200 OK`
+
+```json
+{
+  "datos": [
+    {
+      "id": "1",
+      "cooperativaId": "1",
+      "cliente": "Ana Pérez",
+      "estado": "pendiente",
+      "creadoEn": "2026-12-08T12:00:00.000Z",
+      "items": [
+        {
+          "id": "1",
+          "productoId": "12",
+          "cantidad": 2,
+          "precioUnitarioHistorico": 3500
+        }
+      ],
+      "total": 7000
+    }
+  ]
+}
+```
+
+Si no hay pedidos, devuelve `{ "datos": [] }`.
+
+#### Errores
+
+| Código HTTP | Motivo |
+|---|---|
+| `500 Internal Server Error` | Error no controlado; mensaje: `Error interno del servidor`. |
+
+---
+
+### 2.3 Consultar un pedido
+
+**Método y ruta:** `GET /pedidos/:id`
+
+Devuelve el pedido cuyo identificador secuencial string coincide con `id`.
+
+#### Entrada
+
+| Parámetro | Ubicación | Tipo | Obligatorio | Descripción |
+|---|---|---|---|---|
+| `id` | Ruta | string | Sí | Identificador del pedido. |
+
+Sin cuerpo de solicitud.
+
+#### Respuesta exitosa · `200 OK`
+
+```json
+{
+  "datos": {
+    "id": "1",
+    "cooperativaId": "1",
+    "cliente": "Ana Pérez",
+    "estado": "pendiente",
+    "creadoEn": "2026-12-08T12:00:00.000Z",
+    "items": [
+      {
+        "id": "1",
+        "productoId": "12",
+        "cantidad": 2,
+        "precioUnitarioHistorico": 3500
+      }
+    ],
+    "total": 7000
+  }
+}
+```
+
+#### Errores
+
+| Código HTTP | Motivo |
+|---|---|
+| `404 Not Found` | Identificador mal formado o pedido inexistente. |
+| `500 Internal Server Error` | Error no controlado. |
+
+---
+
+### 2.4 Cambiar el estado de un pedido
+
+**Método y ruta:** `PATCH /pedidos/:id/estado`
+
+Actualiza el estado del pedido si el valor pertenece al conjunto permitido. No se restringen transiciones generales entre estados.
+
+#### Entrada
+
+| Campo | Ubicación | Tipo | Obligatorio | Descripción |
+|---|---|---|---|---|
+| `id` | Ruta | string | Sí | Identificador del pedido. |
+| `estado` | Cuerpo | string | Sí | Uno de los estados permitidos. |
+
+**Ejemplo de solicitud:**
+
+```json
+{
+  "estado": "confirmado"
+}
+```
+
+#### Respuesta exitosa · `200 OK`
+
+```json
+{
+  "datos": {
+    "id": "1",
+    "cooperativaId": "1",
+    "cliente": "Ana Pérez",
+    "estado": "confirmado",
+    "creadoEn": "2026-12-08T12:00:00.000Z",
+    "items": [
+      {
+        "id": "1",
+        "productoId": "12",
+        "cantidad": 2,
+        "precioUnitarioHistorico": 3500
+      }
+    ],
+    "total": 7000
+  }
+}
+```
+
+#### Errores
+
+| Código HTTP | Motivo |
+|---|---|
+| `400 Bad Request` | Estado ausente o no permitido. |
+| `404 Not Found` | Identificador mal formado o pedido inexistente. |
+| `409 Conflict` | El pedido ya estaba cancelado y se intenta cancelarlo otra vez. No se repone stock nuevamente. |
+| `500 Internal Server Error` | Error no controlado. |
+
+---
+
+### Decisiones del contrato para el MVP
+
+- Los errores de validación incluyen un único mensaje en `error`.
+- Un ID mal formado y uno inexistente responden ambos `404 Not Found`.
+- El listado devuelve todos los pedidos, sin filtros ni paginación.
+- Cancelar un pedido ya cancelado responde `409 Conflict` y no vuelve a incrementar el stock.
