@@ -294,3 +294,75 @@ Actualiza el estado del pedido si el valor pertenece al conjunto permitido. No s
 - Un ID mal formado y uno inexistente responden ambos `404 Not Found`.
 - El listado devuelve todos los pedidos, sin filtros ni paginación.
 - Cancelar un pedido ya cancelado responde `409 Conflict` y no vuelve a incrementar el stock.
+
+## 3. Estructura en Express
+
+El repositorio funciona como monorepo y `/api` contiene el backend completo. La documentación del proyecto permanece en `/docs`; el código, la configuración de Node.js y las dependencias del servicio pertenecen a `/api`.
+
+### Árbol de directorios propuesto
+
+```text
+/
+├── AGENTS.md
+├── README.md
+├── docs/          # Documentación del repositorio
+└── api/           # Backend completo
+    ├── package.json
+    └── src/
+        ├── server.js
+        ├── app.js
+        ├── routes/
+        │   └── pedidos.routes.js
+        ├── controllers/
+        │   └── pedidos.controller.js
+        ├── validators/
+        │   └── pedidos.validator.js
+        ├── services/
+        │   └── pedidos.service.js
+        └── data/
+            └── pedidos.store.js
+```
+
+### Responsabilidades
+
+| Componente | Responsabilidad |
+|---|---|
+| `api/package.json` | Declara dependencias y comandos para instalar, iniciar y desarrollar el backend. |
+| `api/src/server.js` | Inicia Express y configura el puerto desde `PORT` o usa `3000`. |
+| `api/src/app.js` | Configura Express y JSON, registra las rutas y el middleware global de errores. |
+| `api/src/routes/pedidos.routes.js` | Asocia métodos y rutas con las funciones del controlador. |
+| `api/src/controllers/pedidos.controller.js` | Lee parámetros y cuerpo, coordina validación y servicio, y genera respuestas HTTP con `{ datos: ... }` o `{ error: ... }`. |
+| `api/src/validators/pedidos.validator.js` | Valida la forma de las entradas: campos requeridos, tipos, cantidades positivas y estados permitidos. |
+| `api/src/services/pedidos.service.js` | Implementa las reglas de negocio: creación y consulta de pedidos, cálculo del total, stock, precio histórico, cambios de estado y conflictos. No depende de Express. |
+| `api/src/data/pedidos.store.js` | Encapsula la lectura y escritura de cooperativas, productos y pedidos en memoria. |
+
+### Dependencias
+
+```text
+api/src/server.js → api/src/app.js → rutas → controladores
+                                          ├── validadores
+                                          └── servicios → almacenamiento
+```
+
+Las rutas dependen de los controladores. Los controladores usan validadores y servicios. Los servicios usan el almacenamiento, sin conocer Express ni los formatos HTTP. `app.js` conecta el middleware global de errores para las excepciones no controladas.
+
+### Flujo de una solicitud
+
+1. `api/src/server.js` inicia la aplicación y `api/src/app.js` configura el procesamiento JSON.
+2. La ruta selecciona el controlador correspondiente al método y la URL.
+3. El controlador obtiene los datos de entrada y solicita su validación.
+4. El servicio aplica las reglas del negocio y consulta o modifica el almacenamiento.
+5. El controlador devuelve el código y el cuerpo de respuesta definidos en la sección 2. Los errores no controlados llegan al middleware global.
+
+### Distribución de endpoints
+
+| Endpoint | Validación | Controlador | Servicio |
+|---|---|---|---|
+| `POST /pedidos` | Cooperativa, cliente, al menos un item y cantidades enteras positivas. | Coordina la solicitud y responde `201`. | Verifica existencia y stock, consolida productos repetidos, registra el precio vigente como histórico, descuenta stock y calcula el total. |
+| `GET /pedidos` | No requiere datos de entrada. | Responde `200` con la lista. | Recupera todos los pedidos. |
+| `GET /pedidos/:id` | Recibe el ID de ruta. | Responde `200` o traduce el pedido inexistente a `404`. | Busca el pedido por ID. |
+| `PATCH /pedidos/:id/estado` | ID de ruta y estado permitido. | Coordina la solicitud y responde `200` o el error correspondiente. | Busca el pedido y actualiza el estado; al cancelar repone stock y devuelve conflicto si ya estaba cancelado. |
+
+Esta estructura mantiene el backend agrupado en `/api`, mientras los documentos del monorepo quedan en `/docs`. Dentro del backend, las capas separan HTTP, validación, reglas de negocio y acceso al almacenamiento sin introducir abstracciones genéricas.
+
+

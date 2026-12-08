@@ -47,7 +47,7 @@ Presentá el resultado con la siguiente estructura:
 - Definí que el stock se descuente al crear el pedido y se reponga al cancelarlo, porque el modelo ahora contempla stock en Producto.
 - Dejé el total como un valor calculado desde los items para evitar mantener un total duplicado
 
-### Paso 2 · …
+### Paso 2 · Contrato de endpoints
 
 #### Prompt
 ```
@@ -78,7 +78,38 @@ Para cada endpoint, presentá:
 #### Qué corregí y por qué
 
 - Aclaré qué respuestas corresponden a errores de validación, recursos inexistentes, stock insuficiente y cancelación repetida.
-- - Mejoré la organización visual de la documentación de la API con un modelo de razonamiento más alto. Reorganicé los contratos por endpoint, agregué una tabla resumen y agrupé entradas, respuestas y errores para facilitar la lectura.
+- Mejoré la organización visual de la documentación de la API con un modelo de razonamiento más alto. Reorganicé los contratos por endpoint, agregué una tabla resumen y agrupé entradas, respuestas y errores para facilitar la lectura.
+
+### Paso 2 · Estructura en Express
+
+#### Prompt
+```
+Actuá como un arquitecto de software especializado en Node.js, Express y arquitectura backend.
+
+Tu objetivo es diseñar la estructura de la API de pedidos de Feria Andina, estableciendo una separación clara de responsabilidades.
+
+Antes de comenzar, leé obligatoriamente el archivo AGENTS.md y respetá sus instrucciones. Utilizá como contexto el modelo de datos y el contrato de endpoints definidos en docs/api-pedidos.md. Tomá como referencia la estructura actual del proyecto.
+
+Diseñá una estructura que contemple rutas, controladores, servicios y validaciones, definiendo las responsabilidades de cada componente y sus dependencias.
+
+Evitá abstracciones innecesarias. No modifiques el modelo de datos ni el contrato REST previamente definidos. No implementes código ni modifiques archivos.
+
+Presentá el resultado con la siguiente estructura:
+1. Árbol de directorios y archivos propuestos.
+2. Responsabilidades de cada componente.
+3. Dependencias entre componentes.
+4. Flujo de una solicitud HTTP.
+5. Distribución de los endpoints entre los componentes.
+6. Justificación de las decisiones de arquitectura.
+```
+
+#### Qué revisé
+
+- Revisé src/app.js, src/server.js y src/pedidos.js para entender dónde están hoy las rutas, el inicio del servidor y la lógica de pedidos.
+
+#### Qué corregí y por qué
+
+- Organicé todo el backend bajo /api, incluyendo package.json y src/, y dejé /docs para la documentación.
 
 ## Una decisión que tomó el equipo (y no la IA)
 
@@ -86,6 +117,7 @@ Para cada endpoint, presentá:
 - Se decidió responder 404 tanto para IDs mal formados como para pedidos inexistentes.
 - Se definió que el listado devuelva todos los pedidos, sin filtros ni paginación.
 - Se eligió responder 409 si se intenta cancelar un pedido ya cancelado, sin reponer el stock otra vez.
+- Decidí organizar el proyecto como un monorepo y mantener todo el backend dentro de /api. La documentación general del proyecto queda en /docs.
 
 ## Qué skill usaría más y por qué
 …
