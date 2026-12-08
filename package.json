@@ -1,0 +1,14 @@
+{
+  "name": "modulo2-pedidos",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Servicio de pedidos de Feria Andina",
+  "main": "src/app.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  }
+}
