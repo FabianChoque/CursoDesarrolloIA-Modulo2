@@ -1,4 +1,4 @@
-﻿# DiseÃ±o de la API de pedidos - Feria Andina
+﻿# Diseño de la API de pedidos - Feria Andina
 
 ## 1. Modelo de datos
 
@@ -58,7 +58,7 @@ erDiagram
 - Al crear un Pedido, cada Item toma el precio actual de su Producto como precio unitario histórico y se descuenta la cantidad solicitada del stock, previa validación de disponibilidad.
 - Al cancelar un Pedido, se repone el stock correspondiente a sus Items.
 - El total no se persiste como dato independiente: se calcula sumando cantidad por precio unitario histórico de cada Item y se redondea a dos decimales.
-- Los estados permitidos son `pendiente`, `confirmado`, `en preparación`, `enviado`, `entregado` y `cancelado`; solo se valida que el estado pertenezca al conjunto.
+- Los estados permitidos son `pendiente`, `confirmado`, `en preparación`, `enviado`, `entregado` y `cancelado`. Se acepta cualquier cambio entre estados permitidos, excepto que un pedido cancelado no puede volver a otro estado ni cancelarse nuevamente.
 
 ## 2. Contrato de endpoints REST
 
@@ -237,7 +237,7 @@ Sin cuerpo de solicitud.
 
 **Método y ruta:** `PATCH /pedidos/:id/estado`
 
-Actualiza el estado del pedido si el valor pertenece al conjunto permitido. No se restringen transiciones generales entre estados.
+Actualiza el estado si pertenece al conjunto permitido. Se aceptan cambios entre estados, pero un pedido cancelado es terminal: no se puede cambiar a otro estado ni cancelar otra vez.
 
 #### Entrada
 
@@ -365,4 +365,52 @@ Las rutas dependen de los controladores. Los controladores usan validadores y se
 
 Esta estructura mantiene el backend agrupado en `/api`, mientras los documentos del monorepo quedan en `/docs`. Dentro del backend, las capas separan HTTP, validación, reglas de negocio y acceso al almacenamiento sin introducir abstracciones genéricas.
 
+
+## 4. Validaciones y manejo de errores
+
+Las respuestas de error mantienen un único mensaje: `{ "error": "mensaje" }`. El validador comprueba la forma de la solicitud; el servicio aplica las reglas de negocio y consulta el almacenamiento. Los controladores traducen los errores conocidos a los códigos HTTP del contrato. El middleware global responde por errores JSON y fallos no controlados.
+
+### 4.1 Validaciones por endpoint
+
+| Endpoint | Validaciones | Responsable |
+|---|---|---|
+| `POST /pedidos` | `cooperativaId` y `cliente` son strings no vacíos; `items` es un arreglo con al menos un elemento; cada `productoId` es string y cada `cantidad` es entero positivo. No se aceptan precios ni totales en la entrada. | Validador de pedidos |
+| `POST /pedidos` | La cooperativa y los productos existen; cada producto pertenece a la cooperativa indicada; el stock alcanza para las cantidades acumuladas por producto. | Servicio de pedidos |
+| `GET /pedidos` | No recibe parámetros ni cuerpo. Si no hay pedidos, devuelve `200` con `{ "datos": [] }`. | Controlador y servicio |
+| `GET /pedidos/:id` | Se busca el pedido por ID. Un ID mal formado o inexistente se trata como pedido no encontrado. | Servicio y controlador |
+| `PATCH /pedidos/:id/estado` | El estado está presente y pertenece al conjunto permitido. Se busca el pedido por ID. Un pedido cancelado no puede cambiarse a otro estado ni cancelarse otra vez. | Validador para el estado; servicio para existencia y estado actual |
+
+Al crear un pedido, el servicio consolida las cantidades de productos repetidos y verifica el stock agregado de todos los productos antes de modificarlo. Si todas las comprobaciones pasan, descuenta el stock, registra el precio vigente como histórico y calcula el total.
+
+### 4.2 Errores por endpoint
+
+Los mensajes siguientes son los mensajes definidos para el contrato del MVP.
+
+| Endpoint | Condición | HTTP | Respuesta |
+|---|---|---:|---|
+| `POST /pedidos` | JSON mal formado | `400` | `{ "error": "El cuerpo de la solicitud debe contener JSON válido" }` |
+| `POST /pedidos` | Cuerpo, cooperativaId o cliente ausente o inválido | `400` | `{ "error": "Los datos del pedido son inválidos" }` |
+| `POST /pedidos` | Items ausentes o arreglo vacío | `400` | `{ "error": "El pedido debe incluir al menos un item" }` |
+| `POST /pedidos` | ProductoId o cantidad de un item inválidos | `400` | `{ "error": "Cada item requiere productoId y una cantidad entera positiva" }` |
+| `POST /pedidos` | Cooperativa o producto inexistente | `404` | `{ "error": "Cooperativa o producto no encontrado" }` |
+| `POST /pedidos` | Producto no pertenece a la cooperativa indicada | `400` | `{ "error": "Todos los productos deben pertenecer a la cooperativa del pedido" }` |
+| `POST /pedidos` | Stock insuficiente | `409` | `{ "error": "Stock insuficiente para uno o más productos" }` |
+| `GET /pedidos` | Fallo interno no controlado | `500` | `{ "error": "Error interno del servidor" }` |
+| `GET /pedidos/:id` | ID mal formado o pedido inexistente | `404` | `{ "error": "Pedido no encontrado" }` |
+| `GET /pedidos/:id` | Fallo interno no controlado | `500` | `{ "error": "Error interno del servidor" }` |
+| `PATCH /pedidos/:id/estado` | JSON mal formado | `400` | `{ "error": "El cuerpo de la solicitud debe contener JSON válido" }` |
+| `PATCH /pedidos/:id/estado` | Estado ausente o no permitido | `400` | `{ "error": "Estado inválido. Valores permitidos: pendiente, confirmado, en preparación, enviado, entregado, cancelado" }` |
+| `PATCH /pedidos/:id/estado` | ID mal formado o pedido inexistente | `404` | `{ "error": "Pedido no encontrado" }` |
+| `PATCH /pedidos/:id/estado` | Pedido ya cancelado y se vuelve a solicitar cancelación | `409` | `{ "error": "El pedido ya está cancelado" }` |
+| `PATCH /pedidos/:id/estado` | Se intenta cambiar un pedido cancelado a otro estado | `409` | `{ "error": "No se puede cambiar el estado de un pedido cancelado" }` |
+| Cualquier endpoint | Fallo interno no controlado | `500` | `{ "error": "Error interno del servidor" }` |
+
+### 4.3 Responsabilidades de manejo de errores
+
+- **Validador:** informa entradas inválidas al controlador; no consulta entidades ni decide códigos HTTP.
+- **Servicio:** detecta cooperativas/productos/pedidos inexistentes, incompatibilidad de cooperativa y producto, falta de stock y conflictos de cancelación. No construye respuestas Express.
+- **Controlador:** convierte errores de dominio conocidos en los códigos y el formato establecidos en esta sección.
+- **Middleware global en `app.js`:** responde `400` ante JSON mal formado y `500` ante errores no controlados. La respuesta no expone stack traces ni detalles internos.
+
+Los errores de validación se responden de a uno por solicitud usando el formato estándar. No se agregan dependencias para validación ni manejo de errores.
 

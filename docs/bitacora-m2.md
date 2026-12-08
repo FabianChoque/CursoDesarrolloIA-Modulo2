@@ -80,7 +80,7 @@ Para cada endpoint, presentá:
 - Aclaré qué respuestas corresponden a errores de validación, recursos inexistentes, stock insuficiente y cancelación repetida.
 - Mejoré la organización visual de la documentación de la API con un modelo de razonamiento más alto. Reorganicé los contratos por endpoint, agregué una tabla resumen y agrupé entradas, respuestas y errores para facilitar la lectura.
 
-### Paso 2 · Estructura en Express
+### Paso 3 · Estructura en Express
 
 #### Prompt
 ```
@@ -110,6 +110,40 @@ Presentá el resultado con la siguiente estructura:
 #### Qué corregí y por qué
 
 - Organicé todo el backend bajo /api, incluyendo package.json y src/, y dejé /docs para la documentación.
+
+### Paso 4 · Validaciones y errores
+
+#### Prompt
+
+```
+Actuá como un desarrollador backend senior especializado en Node.js, Express, validación de datos y manejo de errores en APIs REST.
+
+Tu objetivo es definir las validaciones y el manejo de errores para cada endpoint de la API de pedidos de Feria Andina.
+
+Antes de comenzar, leé obligatoriamente el archivo AGENTS.md y respetá sus instrucciones. Utilizá como contexto el modelo de datos, el contrato de endpoints y la estructura en Express definidos en docs/api-pedidos.md.
+
+Identificá las validaciones de entrada, las reglas de negocio y los posibles errores de cada endpoint. Definí el código HTTP y el mensaje correspondiente para cada error, así como el componente responsable de realizar cada validación.
+
+Limitá el diseño al alcance del MVP. Evitá duplicar validaciones entre componentes y mantené un formato consistente para las respuestas de error. No implementes código ni modifiques archivos.
+
+Presentá el resultado con la siguiente estructura:
+
+1. Validaciones de entrada por endpoint.
+2. Validaciones de reglas de negocio.
+3. Tabla de errores por endpoint, indicando condición, código HTTP y mensaje.
+4. Formato estándar de las respuestas de error.
+5. Responsabilidades de validación y manejo de errores por componente.
+6. Decisiones pendientes, si existen.
+```
+
+#### Qué revisé
+
+- Revisé los mensajes de error de cada endpoint
+
+#### Qué corregí y por qué
+
+- Incorporé la regla de que los productos del pedido pertenezcan a la cooperativa indicada.
+- Definí que un pedido cancelado no pueda reactivarse ni cancelarse otra vez, para evitar inconsistencias al reponer stock.
 
 ## Una decisión que tomó el equipo (y no la IA)
 
