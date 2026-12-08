@@ -154,7 +154,6 @@ Presentá el resultado con la siguiente estructura:
 - Decidí organizar el proyecto como un monorepo y mantener todo el backend dentro de /api. La documentación general del proyecto queda en /docs.
 
 ## Qué skill usaría más y por qué
-…
 
-
+La skill que utilizaría con mayor frecuencia sería `nuevo-endpoint`, ya que durante el desarrollo de una API REST es habitual incorporar nuevas funcionalidades que requieren la creación de endpoints. Esta skill permite estandarizar el proceso de desarrollo, respetar los contratos de la API, mantener la separación de responsabilidades y contemplar las validaciones, el manejo de errores y los tests correspondientes.
 
